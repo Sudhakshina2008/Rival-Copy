@@ -355,6 +355,26 @@
     ctx.fillStyle = "#dfff00";
     ctx.fillRect(165, 81, 16, 5);
     ctx.fillRect(550, 81, 16, 5);
+
+    if (state === "menu" || difficultyTimer < 2) drawStartingGrid();
+  }
+
+  function drawStartingGrid() {
+    const y = 930;
+    const block = 30;
+    ctx.save();
+    ctx.globalAlpha = .86;
+    for (let row = 0; row < 2; row++) {
+      for (let x = 120; x < 780; x += block) {
+        const checker = (Math.floor((x - 120) / block) + row) % 2;
+        ctx.fillStyle = checker ? "#e9edf0" : "#11151a";
+        ctx.fillRect(x, y + row * block, block, block);
+      }
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "rgba(223,255,0,.28)";
+    ctx.fillRect(120, y - 3, 660, 3);
+    ctx.restore();
   }
 
   function drawArenaDetails() {
@@ -394,12 +414,150 @@
     const y = player.y;
     ctx.save();
     ctx.translate(x, y);
-    ctx.shadowBlur = 25;
-    ctx.shadowColor = "#00d9ff";
+    ctx.fillStyle = "rgba(0,0,0,.52)";
+    ctx.beginPath();
+    ctx.ellipse(7, 15, 49, 76, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.shadowBlur = 18;
+    ctx.shadowColor = "rgba(0,217,255,.7)";
     ctx.fillStyle = "#00d9ff";
-    ctx.fillRect(-34, 52, 68, 10);
+    ctx.fillRect(-32, 58, 64, 7);
     ctx.shadowBlur = 0;
-    drawCarBody(0, 0, 82, 146, "#dfff00", "#11151d", true);
+
+    drawPlayerWheel(-39, -42);
+    drawPlayerWheel(39, -42);
+    drawPlayerWheel(-39, 43);
+    drawPlayerWheel(39, 43);
+
+    ctx.fillStyle = "#090d11";
+    ctx.strokeStyle = "#dfff00";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-31, 70);
+    ctx.lineTo(-42, 52);
+    ctx.lineTo(-39, -47);
+    ctx.lineTo(-27, -66);
+    ctx.lineTo(-15, -73);
+    ctx.lineTo(15, -73);
+    ctx.lineTo(27, -66);
+    ctx.lineTo(39, -47);
+    ctx.lineTo(42, 52);
+    ctx.lineTo(31, 70);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    const bodyGradient = ctx.createLinearGradient(-42, 0, 42, 0);
+    bodyGradient.addColorStop(0, "#96ad00");
+    bodyGradient.addColorStop(.22, "#dfff00");
+    bodyGradient.addColorStop(.5, "#efff72");
+    bodyGradient.addColorStop(.78, "#dfff00");
+    bodyGradient.addColorStop(1, "#849800");
+    ctx.fillStyle = bodyGradient;
+    ctx.beginPath();
+    ctx.moveTo(-28, 66);
+    ctx.lineTo(-37, 48);
+    ctx.lineTo(-34, -44);
+    ctx.lineTo(-23, -62);
+    ctx.lineTo(-13, -69);
+    ctx.lineTo(13, -69);
+    ctx.lineTo(23, -62);
+    ctx.lineTo(34, -44);
+    ctx.lineTo(37, 48);
+    ctx.lineTo(28, 66);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#111820";
+    ctx.beginPath();
+    ctx.moveTo(-22, -39);
+    ctx.lineTo(-15, -59);
+    ctx.lineTo(15, -59);
+    ctx.lineTo(22, -39);
+    ctx.lineTo(19, -13);
+    ctx.lineTo(-19, -13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#35515a";
+    ctx.beginPath();
+    ctx.moveTo(-18, -38);
+    ctx.lineTo(-12, -55);
+    ctx.lineTo(12, -55);
+    ctx.lineTo(18, -38);
+    ctx.lineTo(15, -17);
+    ctx.lineTo(-15, -17);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "rgba(195,246,255,.55)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-13, -52);
+    ctx.lineTo(12, -52);
+    ctx.stroke();
+
+    ctx.fillStyle = "#080b0e";
+    ctx.beginPath();
+    ctx.moveTo(-19, -7);
+    ctx.lineTo(19, -7);
+    ctx.lineTo(22, 31);
+    ctx.lineTo(-22, 31);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#1e2d34";
+    ctx.beginPath();
+    ctx.moveTo(-15, -3);
+    ctx.lineTo(15, -3);
+    ctx.lineTo(18, 25);
+    ctx.lineTo(-18, 25);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#090d11";
+    ctx.fillRect(-19, 34, 38, 19);
+
+    ctx.fillStyle = "#00d9ff";
+    ctx.fillRect(-5, -64, 10, 126);
+    ctx.fillStyle = "#10161b";
+    ctx.fillRect(-2, -64, 4, 126);
+    ctx.fillStyle = "#f4f7f8";
+    ctx.fillRect(-20, -65, 13, 5);
+    ctx.fillRect(7, -65, 13, 5);
+    ctx.fillStyle = "#c9ffff";
+    ctx.shadowBlur = 12;
+    ctx.shadowColor = "#c9ffff";
+    ctx.fillRect(-24, -61, 17, 7);
+    ctx.fillRect(7, -61, 17, 7);
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = "#ff3158";
+    ctx.fillRect(-25, 58, 17, 7);
+    ctx.fillRect(8, 58, 17, 7);
+    ctx.fillStyle = "#ff8aa0";
+    ctx.fillRect(-23, 59, 13, 2);
+    ctx.fillRect(10, 59, 13, 2);
+
+    ctx.fillStyle = "#090d11";
+    ctx.fillRect(-31, 67, 62, 7);
+    ctx.fillStyle = "#dfff00";
+    ctx.fillRect(-25, 65, 50, 4);
+    ctx.fillStyle = "#6e7d00";
+    ctx.fillRect(-42, 72, 84, 5);
+
+    ctx.fillStyle = "#00d9ff";
+    ctx.fillRect(-32, 45, 9, 5);
+    ctx.fillRect(23, 45, 9, 5);
+    ctx.restore();
+  }
+
+  function drawPlayerWheel(x, y) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = "#050607";
+    ctx.fillRect(-7, -13, 14, 26);
+    ctx.fillStyle = "#1d2429";
+    ctx.fillRect(-5, -10, 10, 20);
+    ctx.fillStyle = "#59636b";
+    ctx.fillRect(-2, -8, 4, 16);
     ctx.restore();
   }
 
