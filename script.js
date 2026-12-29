@@ -251,37 +251,142 @@
   }
 
   function drawRoad() {
-    const gradient = ctx.createLinearGradient(0, 0, WIDTH, 0);
-    gradient.addColorStop(0, "#10141a");
-    gradient.addColorStop(.5, "#1a1f27");
-    gradient.addColorStop(1, "#10141a");
-    ctx.fillStyle = gradient;
+    drawArenaBackground();
+    drawTrackSurface();
+    drawTrackBoundaries();
+    drawTrackDetails();
+  }
+
+  function drawArenaBackground() {
+    const background = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
+    background.addColorStop(0, "#07090c");
+    background.addColorStop(.5, "#12171d");
+    background.addColorStop(1, "#07090c");
+    ctx.fillStyle = background;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-    ctx.fillStyle = "#0a0d11";
-    ctx.fillRect(0, 0, 120, HEIGHT);
-    ctx.fillRect(WIDTH - 120, 0, 120, HEIGHT);
-    ctx.fillStyle = "#252b33";
-    ctx.fillRect(118, 0, 5, HEIGHT);
-    ctx.fillRect(WIDTH - 123, 0, 5, HEIGHT);
+    ctx.strokeStyle = "rgba(0,217,255,.055)";
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= WIDTH; x += 60) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, HEIGHT);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= HEIGHT; y += 60) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(WIDTH, y);
+      ctx.stroke();
+    }
 
+    drawArenaDetails();
+  }
+
+  function drawTrackSurface() {
+    const asphalt = ctx.createLinearGradient(120, 0, 780, 0);
+    asphalt.addColorStop(0, "#22272d");
+    asphalt.addColorStop(.12, "#30363d");
+    asphalt.addColorStop(.5, "#383d43");
+    asphalt.addColorStop(.88, "#30363d");
+    asphalt.addColorStop(1, "#22272d");
+    ctx.fillStyle = asphalt;
+    ctx.fillRect(120, 0, 660, HEIGHT);
+
+    ctx.globalAlpha = .16;
+    ctx.fillStyle = "#05070a";
+    for (let y = -60 + roadOffset * .25; y < HEIGHT; y += 54) {
+      for (let x = 135; x < 765; x += 62) {
+        const noise = ((x * 17 + y * 31) % 13) / 13;
+        ctx.fillRect(x + noise * 8, y, 2 + noise * 3, 1);
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = "rgba(255,255,255,.025)";
+    ctx.fillRect(126, 0, 3, HEIGHT);
+    ctx.fillRect(771, 0, 3, HEIGHT);
+  }
+
+  function drawTrackBoundaries() {
+    ctx.fillStyle = "#090b0e";
+    ctx.fillRect(103, 0, 17, HEIGHT);
+    ctx.fillRect(780, 0, 17, HEIGHT);
+
+    for (let y = -45 + roadOffset; y < HEIGHT + 45; y += 58) {
+      ctx.fillStyle = "#e8edf0";
+      ctx.fillRect(103, y, 17, 29);
+      ctx.fillRect(780, y, 17, 29);
+      ctx.fillStyle = "#dfff00";
+      ctx.fillRect(103, y + 29, 17, 29);
+      ctx.fillRect(780, y + 29, 17, 29);
+    }
+
+    ctx.fillStyle = "#59616a";
+    ctx.fillRect(96, 0, 7, HEIGHT);
+    ctx.fillRect(797, 0, 7, HEIGHT);
+    ctx.fillStyle = "#0b0d10";
+    ctx.fillRect(89, 0, 7, HEIGHT);
+    ctx.fillRect(804, 0, 7, HEIGHT);
+  }
+
+  function drawTrackDetails() {
+    ctx.fillStyle = "rgba(220,229,235,.48)";
+    for (let y = -55 + roadOffset; y < HEIGHT + 55; y += 145) {
+      ctx.fillRect(298, y, 7, 68);
+      ctx.fillRect(595, y, 7, 68);
+    }
+
+    ctx.fillStyle = "rgba(0,217,255,.18)";
+    ctx.fillRect(129, 0, 2, HEIGHT);
+    ctx.fillRect(769, 0, 2, HEIGHT);
+
+    ctx.fillStyle = "rgba(223,255,0,.12)";
+    ctx.fillRect(142, 0, 3, HEIGHT);
+    ctx.fillRect(755, 0, 3, HEIGHT);
+
+    ctx.fillStyle = "#11161c";
+    ctx.fillRect(155, 70, 205, 48);
+    ctx.fillRect(540, 70, 205, 48);
+    ctx.strokeStyle = "#39434d";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(155, 70, 205, 48);
+    ctx.strokeRect(540, 70, 205, 48);
     ctx.fillStyle = "#dfff00";
-    for (let y = -140 + roadOffset; y < HEIGHT + 140; y += 140) {
-      ctx.fillRect(118, y, 5, 65);
-      ctx.fillRect(WIDTH - 123, y, 5, 65);
+    ctx.fillRect(165, 81, 16, 5);
+    ctx.fillRect(550, 81, 16, 5);
+  }
+
+  function drawArenaDetails() {
+    ctx.fillStyle = "#1a2026";
+    ctx.fillRect(20, 150, 65, 260);
+    ctx.fillRect(815, 150, 65, 260);
+    ctx.fillStyle = "#2a323a";
+    for (let y = 170; y < 390; y += 38) {
+      ctx.fillRect(25, y, 55, 5);
+      ctx.fillRect(820, y, 55, 5);
     }
 
-    ctx.fillStyle = "#69717c";
-    for (let y = -80 + roadOffset; y < HEIGHT + 80; y += 140) {
-      ctx.fillRect(298, y, 7, 72);
-      ctx.fillRect(595, y, 7, 72);
+    ctx.fillStyle = "#222931";
+    for (let y = 530; y < 920; y += 125) {
+      ctx.beginPath();
+      ctx.arc(54, y, 22, 0, Math.PI * 2);
+      ctx.arc(846, y, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#0d1115";
+      ctx.fillRect(48, y + 18, 12, 34);
+      ctx.fillRect(840, y + 18, 12, 34);
+      ctx.fillStyle = "#222931";
     }
 
-    ctx.fillStyle = "#1d232b";
-    for (let y = -80 + roadOffset * .55; y < HEIGHT; y += 170) {
-      ctx.fillRect(35, y, 50, 3);
-      ctx.fillRect(WIDTH - 85, y + 40, 50, 3);
+    ctx.fillStyle = "#00d9ff";
+    ctx.shadowBlur = 18;
+    ctx.shadowColor = "#00d9ff";
+    for (let y = 110; y < HEIGHT; y += 300) {
+      ctx.fillRect(25, y, 4, 18);
+      ctx.fillRect(871, y, 4, 18);
     }
+    ctx.shadowBlur = 0;
   }
 
   function drawPlayer() {

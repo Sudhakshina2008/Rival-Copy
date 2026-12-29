@@ -81,9 +81,8 @@ h1 span { color: var(--acid); }
 
 .game-frame {
   position: relative;
-  width: 100%;
+  width: min(100%, calc((100vh - 126px) * .75));
   aspect-ratio: 3 / 4;
-  max-height: calc(100vh - 126px);
   margin: auto;
   overflow: hidden;
   border: 1px solid #303640;
@@ -272,7 +271,14 @@ footer {
   body { padding: 0; }
   .game-shell { width: 100%; }
   .topbar, footer { display: none; }
-  .game-frame { width: 100%; height: 100svh; max-height: none; aspect-ratio: auto; border: 0; }
+  .game-frame {
+    width: min(100vw, 75svh);
+    height: auto;
+    max-height: 100svh;
+    aspect-ratio: 3 / 4;
+    margin: 0 auto;
+    border: 0;
+  }
   .touch-controls { display: flex; }
   .nitro-meter { bottom: 84px; }
 }
@@ -281,7 +287,14 @@ footer {
   body { padding: 0; }
   .topbar, footer { display: none; }
   .game-shell { width: 100%; }
-  .game-frame { width: 100%; height: 100vh; max-height: none; aspect-ratio: auto; border: 0; }
+  .game-frame {
+    width: min(100vw, 75vh);
+    height: auto;
+    max-height: 100vh;
+    aspect-ratio: 3 / 4;
+    margin: 0 auto;
+    border: 0;
+  }
   .touch-controls { display: flex; }
   .menu-card { padding: 18px; }
   .menu-card h2 { font-size: 40px; }
