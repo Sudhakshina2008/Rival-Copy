@@ -27,7 +27,10 @@
 
   const WIDTH = 900;
   const HEIGHT = 1200;
-  const LANES = [270, 450, 630];
+  const LANES = [-180, 0, 180];
+  const TRACK_LENGTH = 12000;
+  const CHECKPOINTS = [3000, 6000, 9000];
+  const ROUTE_SCALE = 4;
   const COLORS = ["#ff3158", "#00d9ff", "#dfff00", "#ff9e00", "#9d5cff", "#f3f5f7"];
   const keys = { left: false, right: false, nitro: false };
   let state = "menu";
@@ -39,6 +42,9 @@
   let targetSpeed = 440;
   let spawnTimer = 0;
   let difficultyTimer = 0;
+  let progress = 0;
+  let lap = 1;
+  let checkpointIndex = 0;
   let shake = 0;
   let traffic = [];
   let particles = [];
@@ -51,6 +57,7 @@
       width: 82,
       height: 146,
       vx: 0,
+      routeOffset: 0,
       nitro: 100,
       invulnerable: 0
     };
@@ -66,6 +73,9 @@
     roadOffset = 0;
     spawnTimer = .7;
     difficultyTimer = 0;
+    progress = 0;
+    lap = 1;
+    checkpointIndex = 0;
     shake = 0;
     updateHud();
   }
@@ -106,22 +116,30 @@
     }
   }
 
-  function endGame() {
+  function endGame(reason = "crash") {
     best = Math.max(best, Math.floor(score));
     localStorage.setItem("rivalCopyBest", String(best));
+    const overTitle = ui.gameOver.querySelector("h2");
+    overTitle.textContent = reason === "finish" ? "FINISHED" : "WRECKED";
     ui.finalScore.textContent = Math.floor(score).toLocaleString();
     ui.finalBest.textContent = best.toLocaleString();
     setState("gameover");
+    if (reason === "finish") {
+      ui.status.innerHTML = "<i></i> FINISH";
+      ui.status.className = "status-pill live";
+    }
   }
 
   function spawnTraffic() {
-    const lane = LANES[Math.floor(Math.random() * LANES.length)];
+    const laneIndex = Math.floor(Math.random() * LANES.length);
+    const lane = LANES[laneIndex];
     const sameLaneNear = traffic.some(car => car.lane === lane && car.y < 280);
     if (sameLaneNear) return;
     const sizeScale = .88 + Math.random() * .14;
     traffic.push({
       lane,
-      x: lane,
+      laneIndex,
+      x: 450 + lane,
       y: -180,
       width: 76 * sizeScale,
       height: 136 * sizeScale,
@@ -146,11 +164,26 @@
     const steer = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
     player.vx += steer * 1500 * dt;
     player.vx *= Math.pow(.001, dt);
-    player.x += player.vx * dt;
-    player.x = Math.max(145, Math.min(WIDTH - 145, player.x));
-    if (player.x <= 145 || player.x >= WIDTH - 145) player.vx *= -.25;
+    player.routeOffset += player.vx * dt;
+    player.routeOffset = Math.max(-245, Math.min(245, player.routeOffset));
+    if (player.routeOffset <= -245 || player.routeOffset >= 245) player.vx *= -.25;
+    const playerWorldDistance = progress + (HEIGHT - player.y) * ROUTE_SCALE;
+    player.x = routeCenter(playerWorldDistance) + player.routeOffset;
 
     roadOffset = (roadOffset + speed * dt) % 140;
+    progress += speed * dt * .35;
+    if (progress >= CHECKPOINTS[checkpointIndex]) {
+      checkpointIndex++;
+    }
+    if (progress >= TRACK_LENGTH) {
+      progress -= TRACK_LENGTH;
+      if (lap >= 2) {
+        endGame("finish");
+        return;
+      }
+      lap++;
+      checkpointIndex = 0;
+    }
     score += speed * dt * .035;
     difficultyTimer += dt;
     spawnTimer -= dt;
@@ -164,7 +197,8 @@
       const car = traffic[i];
       car.y += (speed - car.speedOffset) * dt;
       car.wobble += dt * 1.2;
-      car.x = car.lane + Math.sin(car.wobble) * 3;
+      const trafficWorldDistance = progress + (HEIGHT - car.y) * ROUTE_SCALE;
+      car.x = routeCenter(trafficWorldDistance) + car.lane + Math.sin(car.wobble) * 3;
       if (!car.passed && car.y > player.y + player.height / 2) {
         car.passed = true;
         score += 75;
@@ -238,6 +272,24 @@
     ui.speed.textContent = Math.round(speed * .36);
     ui.best.textContent = Math.max(best, Math.floor(score)).toString().padStart(6, "0");
     ui.nitroFill.style.width = `${player ? player.nitro : 100}%`;
+    if (state === "playing") {
+      ui.status.className = "status-pill live";
+      ui.status.innerHTML = `<i></i> LAP ${lap}/2`;
+    }
+  }
+
+  function routeCenter(distance) {
+    const centers = [450, 270, 625, 245, 655, 450];
+    const segmentLength = 2000;
+    const wrapped = ((distance % TRACK_LENGTH) + TRACK_LENGTH) % TRACK_LENGTH;
+    const segment = Math.floor(wrapped / segmentLength);
+    const local = (wrapped % segmentLength) / segmentLength;
+    const turnAmount = local < .92 ? 0 : (local - .92) / .08;
+    const eased = turnAmount * turnAmount * (3 - 2 * turnAmount);
+    const from = centers[segment];
+    const to = centers[(segment + 1) % centers.length];
+    const curve = Math.sin(wrapped * .0017) * 18 + Math.sin(wrapped * .00041) * 28;
+    return from + (to - from) * eased + curve;
   }
 
   function draw() {
@@ -284,6 +336,19 @@
   }
 
   function drawTrackSurface() {
+    const left = [];
+    const right = [];
+    for (let y = -15; y <= HEIGHT + 15; y += 12) {
+      const worldDistance = progress + (HEIGHT - y) * ROUTE_SCALE;
+      const center = routeCenter(worldDistance);
+      left.push({ x: center - 315, y });
+      right.push({ x: center + 315, y });
+    }
+    ctx.beginPath();
+    ctx.moveTo(left[0].x, left[0].y);
+    left.forEach(p => ctx.lineTo(p.x, p.y));
+    right.slice().reverse().forEach(p => ctx.lineTo(p.x, p.y));
+    ctx.closePath();
     const asphalt = ctx.createLinearGradient(120, 0, 780, 0);
     asphalt.addColorStop(0, "#22272d");
     asphalt.addColorStop(.12, "#30363d");
@@ -291,59 +356,63 @@
     asphalt.addColorStop(.88, "#30363d");
     asphalt.addColorStop(1, "#22272d");
     ctx.fillStyle = asphalt;
-    ctx.fillRect(120, 0, 660, HEIGHT);
+    ctx.fill();
 
-    ctx.globalAlpha = .16;
+    ctx.globalAlpha = .15;
     ctx.fillStyle = "#05070a";
     for (let y = -60 + roadOffset * .25; y < HEIGHT; y += 54) {
-      for (let x = 135; x < 765; x += 62) {
-        const noise = ((x * 17 + y * 31) % 13) / 13;
-        ctx.fillRect(x + noise * 8, y, 2 + noise * 3, 1);
+      const center = routeCenter(progress + (HEIGHT - y) * ROUTE_SCALE);
+      for (let x = center - 295; x < center + 295; x += 62) {
+        ctx.fillRect(x + ((x * 17 + y * 31) % 9), y, 2, 1);
       }
     }
     ctx.globalAlpha = 1;
-
-    ctx.fillStyle = "rgba(255,255,255,.025)";
-    ctx.fillRect(126, 0, 3, HEIGHT);
-    ctx.fillRect(771, 0, 3, HEIGHT);
   }
 
   function drawTrackBoundaries() {
-    ctx.fillStyle = "#090b0e";
-    ctx.fillRect(103, 0, 17, HEIGHT);
-    ctx.fillRect(780, 0, 17, HEIGHT);
-
-    for (let y = -45 + roadOffset; y < HEIGHT + 45; y += 58) {
-      ctx.fillStyle = "#e8edf0";
-      ctx.fillRect(103, y, 17, 29);
-      ctx.fillRect(780, y, 17, 29);
-      ctx.fillStyle = "#dfff00";
-      ctx.fillRect(103, y + 29, 17, 29);
-      ctx.fillRect(780, y + 29, 17, 29);
+    for (let y = -20; y < HEIGHT + 20; y += 14) {
+      const nextY = y + 14;
+      const center = routeCenter(progress + (HEIGHT - y) * ROUTE_SCALE);
+      const nextCenter = routeCenter(progress + (HEIGHT - nextY) * ROUTE_SCALE);
+      const checker = Math.floor((y + roadOffset) / 58) % 2;
+      ctx.fillStyle = checker ? "#e9edf0" : "#dfff00";
+      ctx.beginPath();
+      ctx.moveTo(center - 335, y);
+      ctx.lineTo(center - 315, y);
+      ctx.lineTo(nextCenter - 315, nextY);
+      ctx.lineTo(nextCenter - 335, nextY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(center + 315, y);
+      ctx.lineTo(center + 335, y);
+      ctx.lineTo(nextCenter + 335, nextY);
+      ctx.lineTo(nextCenter + 315, nextY);
+      ctx.closePath();
+      ctx.fill();
     }
-
-    ctx.fillStyle = "#59616a";
-    ctx.fillRect(96, 0, 7, HEIGHT);
-    ctx.fillRect(797, 0, 7, HEIGHT);
-    ctx.fillStyle = "#0b0d10";
-    ctx.fillRect(89, 0, 7, HEIGHT);
-    ctx.fillRect(804, 0, 7, HEIGHT);
   }
 
   function drawTrackDetails() {
-    ctx.fillStyle = "rgba(220,229,235,.48)";
+    ctx.fillStyle = "rgba(220,229,235,.58)";
     for (let y = -55 + roadOffset; y < HEIGHT + 55; y += 145) {
-      ctx.fillRect(298, y, 7, 68);
-      ctx.fillRect(595, y, 7, 68);
+      const center = routeCenter(progress + (HEIGHT - y) * ROUTE_SCALE);
+      ctx.fillRect(center - 183, y, 7, 68);
+      ctx.fillRect(center + 176, y, 7, 68);
     }
 
     ctx.fillStyle = "rgba(0,217,255,.18)";
-    ctx.fillRect(129, 0, 2, HEIGHT);
-    ctx.fillRect(769, 0, 2, HEIGHT);
-
+    for (let y = -20; y < HEIGHT + 20; y += 14) {
+      const center = routeCenter(progress + (HEIGHT - y) * ROUTE_SCALE);
+      ctx.fillRect(center - 305, y, 2, 14);
+      ctx.fillRect(center + 303, y, 2, 14);
+    }
     ctx.fillStyle = "rgba(223,255,0,.12)";
-    ctx.fillRect(142, 0, 3, HEIGHT);
-    ctx.fillRect(755, 0, 3, HEIGHT);
+    for (let y = -20; y < HEIGHT + 20; y += 14) {
+      const center = routeCenter(progress + (HEIGHT - y) * ROUTE_SCALE);
+      ctx.fillRect(center - 292, y, 3, 14);
+      ctx.fillRect(center + 289, y, 3, 14);
+    }
 
     ctx.fillStyle = "#11161c";
     ctx.fillRect(155, 70, 205, 48);
@@ -356,7 +425,61 @@
     ctx.fillRect(165, 81, 16, 5);
     ctx.fillRect(550, 81, 16, 5);
 
+    drawLiveFinishLine();
+    drawCheckpointGates();
     if (state === "menu" || difficultyTimer < 2) drawStartingGrid();
+  }
+
+  function drawLiveFinishLine() {
+    if (progress < 30) {
+      const startCenter = routeCenter(0);
+      ctx.save();
+      const block = 24;
+      for (let row = 0; row < 2; row++) {
+        for (let x = startCenter - 315; x < startCenter + 315; x += block) {
+          ctx.fillStyle = (Math.floor((x - startCenter + 315) / block) + row) % 2 ? "#f3f5f7" : "#090b10";
+          ctx.fillRect(x, HEIGHT + row * block - 48, block, block);
+        }
+      }
+      ctx.fillStyle = "#dfff00";
+      ctx.fillRect(startCenter - 315, HEIGHT - 51, 630, 3);
+      ctx.restore();
+    }
+    const distanceToFinish = TRACK_LENGTH - progress;
+    const y = HEIGHT - distanceToFinish / ROUTE_SCALE;
+    if (y < -30 || y > HEIGHT + 30) return;
+    const center = routeCenter(progress + (HEIGHT - y) * ROUTE_SCALE);
+    ctx.save();
+    const block = 24;
+    for (let row = 0; row < 2; row++) {
+      for (let x = center - 315; x < center + 315; x += block) {
+        ctx.fillStyle = (Math.floor((x - center + 315) / block) + row) % 2 ? "#f3f5f7" : "#090b10";
+        ctx.fillRect(x, y + row * block, block, block);
+      }
+    }
+    ctx.fillStyle = "#dfff00";
+    ctx.fillRect(center - 315, y - 3, 630, 3);
+    ctx.restore();
+  }
+
+  function drawCheckpointGates() {
+    CHECKPOINTS.forEach((distance, index) => {
+      if (index < checkpointIndex) return;
+      const y = HEIGHT - (distance - progress) / ROUTE_SCALE;
+      if (y < 40 || y > HEIGHT - 40) return;
+      const center = routeCenter(distance);
+      ctx.save();
+      ctx.fillStyle = "#00d9ff";
+      ctx.fillRect(center - 315, y - 18, 630, 7);
+      ctx.fillStyle = "#090b10";
+      ctx.fillRect(center - 320, y - 25, 12, 50);
+      ctx.fillRect(center + 308, y - 25, 12, 50);
+      ctx.fillStyle = "#dfff00";
+      ctx.font = "700 18px Inter";
+      ctx.textAlign = "center";
+      ctx.fillText(`CHECKPOINT ${index + 1}`, center, y - 25);
+      ctx.restore();
+    });
   }
 
   function drawStartingGrid() {
