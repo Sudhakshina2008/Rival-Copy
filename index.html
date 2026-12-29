@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#090b10">
+  <title>Rival Copy — Neon Highway</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">ARCADE RACING</p>
+        <h1>RIVAL <span>COPY</span></h1>
+      </div>
+      <div class="status-pill" id="statusPill"><i></i> READY</div>
+    </header>
+
+    <section class="game-frame" aria-label="Rival Copy racing game">
+      <canvas id="gameCanvas" width="900" height="1200" tabindex="0" aria-label="Racing game canvas"></canvas>
+
+      <div class="hud" id="hud" hidden>
+        <div class="hud-card">
+          <small>SCORE</small>
+          <strong id="scoreValue">000000</strong>
+        </div>
+        <div class="hud-card hud-center">
+          <small>SPEED</small>
+          <strong><span id="speedValue">0</span><em> KM/H</em></strong>
+        </div>
+        <div class="hud-card hud-right">
+          <small>BEST</small>
+          <strong id="bestValue">000000</strong>
+        </div>
+      </div>
+
+      <div class="nitro-meter" id="nitroMeter" hidden>
+        <span>NITRO</span>
+        <div><i id="nitroFill"></i></div>
+      </div>
+
+      <div class="overlay" id="menuOverlay">
+        <div class="menu-card">
+          <p class="eyebrow">NEON HIGHWAY</p>
+          <h2>OUTRUN<br><span>THE RIVAL</span></h2>
+          <p class="menu-copy">Thread through traffic, build your score and keep the speed alive.</p>
+          <button class="primary-button" id="startButton">START ENGINE <b>→</b></button>
+          <div class="control-tip">
+            <span><kbd>←</kbd><kbd>→</kbd> STEER</span>
+            <span><kbd>↑</kbd> NITRO</span>
+            <span><kbd>P</kbd> PAUSE</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="overlay" id="pauseOverlay" hidden>
+        <div class="menu-card compact">
+          <p class="eyebrow">ENGINE IDLING</p>
+          <h2>PAUSED</h2>
+          <button class="primary-button" id="resumeButton">RESUME <b>→</b></button>
+          <button class="text-button" id="restartFromPause">RESTART RACE</button>
+        </div>
+      </div>
+
+      <div class="overlay" id="gameOverOverlay" hidden>
+        <div class="menu-card compact">
+          <p class="eyebrow">RACE ENDED</p>
+          <h2>WRECKED</h2>
+          <div class="result-grid">
+            <div><small>SCORE</small><strong id="finalScore">0</strong></div>
+            <div><small>BEST</small><strong id="finalBest">0</strong></div>
+          </div>
+          <button class="primary-button" id="restartButton">RACE AGAIN <b>→</b></button>
+        </div>
+      </div>
+
+      <div class="touch-controls" id="touchControls" aria-label="Touch controls">
+        <button id="leftButton" aria-label="Steer left">←</button>
+        <button id="nitroButton" class="nitro-button" aria-label="Use nitro">N₂O</button>
+        <button id="rightButton" aria-label="Steer right">→</button>
+      </div>
+    </section>
+
+    <footer>
+      <span>RIVAL COPY // BUILD 01</span>
+      <span>ARROWS / WASD TO DRIVE</span>
+    </footer>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>

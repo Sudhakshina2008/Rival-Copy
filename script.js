@@ -1,0 +1,423 @@
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+  const ui = {
+    status: document.getElementById("statusPill"),
+    hud: document.getElementById("hud"),
+    score: document.getElementById("scoreValue"),
+    speed: document.getElementById("speedValue"),
+    best: document.getElementById("bestValue"),
+    nitroMeter: document.getElementById("nitroMeter"),
+    nitroFill: document.getElementById("nitroFill"),
+    menu: document.getElementById("menuOverlay"),
+    pause: document.getElementById("pauseOverlay"),
+    gameOver: document.getElementById("gameOverOverlay"),
+    finalScore: document.getElementById("finalScore"),
+    finalBest: document.getElementById("finalBest"),
+    start: document.getElementById("startButton"),
+    resume: document.getElementById("resumeButton"),
+    restart: document.getElementById("restartButton"),
+    restartPause: document.getElementById("restartFromPause"),
+    left: document.getElementById("leftButton"),
+    right: document.getElementById("rightButton"),
+    nitro: document.getElementById("nitroButton")
+  };
+
+  const WIDTH = 900;
+  const HEIGHT = 1200;
+  const LANES = [270, 450, 630];
+  const COLORS = ["#ff3158", "#00d9ff", "#dfff00", "#ff9e00", "#9d5cff", "#f3f5f7"];
+  const keys = { left: false, right: false, nitro: false };
+  let state = "menu";
+  let lastTime = 0;
+  let roadOffset = 0;
+  let score = 0;
+  let best = Number(localStorage.getItem("rivalCopyBest") || 0);
+  let speed = 440;
+  let targetSpeed = 440;
+  let spawnTimer = 0;
+  let difficultyTimer = 0;
+  let shake = 0;
+  let traffic = [];
+  let particles = [];
+  let player;
+
+  function createPlayer() {
+    return {
+      x: WIDTH / 2,
+      y: HEIGHT - 190,
+      width: 82,
+      height: 146,
+      vx: 0,
+      nitro: 100,
+      invulnerable: 0
+    };
+  }
+
+  function resetGame() {
+    player = createPlayer();
+    traffic = [];
+    particles = [];
+    score = 0;
+    speed = 440;
+    targetSpeed = 440;
+    roadOffset = 0;
+    spawnTimer = .7;
+    difficultyTimer = 0;
+    shake = 0;
+    updateHud();
+  }
+
+  function setState(next) {
+    state = next;
+    ui.menu.hidden = next !== "menu";
+    ui.pause.hidden = next !== "paused";
+    ui.gameOver.hidden = next !== "gameover";
+    ui.hud.hidden = next === "menu";
+    ui.nitroMeter.hidden = next === "menu";
+    ui.status.className = "status-pill";
+    if (next === "playing") {
+      ui.status.classList.add("live");
+      ui.status.innerHTML = "<i></i> RACING";
+    } else if (next === "paused") {
+      ui.status.innerHTML = "<i></i> PAUSED";
+    } else if (next === "gameover") {
+      ui.status.classList.add("danger");
+      ui.status.innerHTML = "<i></i> WRECKED";
+    } else {
+      ui.status.innerHTML = "<i></i> READY";
+    }
+    if (next === "playing") canvas.focus();
+  }
+
+  function startGame() {
+    resetGame();
+    setState("playing");
+    lastTime = performance.now();
+  }
+
+  function togglePause() {
+    if (state === "playing") setState("paused");
+    else if (state === "paused") {
+      setState("playing");
+      lastTime = performance.now();
+    }
+  }
+
+  function endGame() {
+    best = Math.max(best, Math.floor(score));
+    localStorage.setItem("rivalCopyBest", String(best));
+    ui.finalScore.textContent = Math.floor(score).toLocaleString();
+    ui.finalBest.textContent = best.toLocaleString();
+    setState("gameover");
+  }
+
+  function spawnTraffic() {
+    const lane = LANES[Math.floor(Math.random() * LANES.length)];
+    const sameLaneNear = traffic.some(car => car.lane === lane && car.y < 280);
+    if (sameLaneNear) return;
+    const sizeScale = .88 + Math.random() * .14;
+    traffic.push({
+      lane,
+      x: lane,
+      y: -180,
+      width: 76 * sizeScale,
+      height: 136 * sizeScale,
+      speedOffset: 20 + Math.random() * 95,
+      color: COLORS[Math.floor(Math.random() * COLORS.length)],
+      passed: false,
+      wobble: Math.random() * Math.PI * 2
+    });
+  }
+
+  function update(dt) {
+    const boosting = keys.nitro && player.nitro > 0;
+    targetSpeed = boosting ? 690 : 440 + Math.min(difficultyTimer * 3.2, 190);
+    speed += (targetSpeed - speed) * Math.min(1, dt * 2.8);
+    if (boosting) {
+      player.nitro = Math.max(0, player.nitro - 25 * dt);
+      createNitroParticles();
+    } else {
+      player.nitro = Math.min(100, player.nitro + 8 * dt);
+    }
+
+    const steer = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    player.vx += steer * 1500 * dt;
+    player.vx *= Math.pow(.001, dt);
+    player.x += player.vx * dt;
+    player.x = Math.max(145, Math.min(WIDTH - 145, player.x));
+    if (player.x <= 145 || player.x >= WIDTH - 145) player.vx *= -.25;
+
+    roadOffset = (roadOffset + speed * dt) % 140;
+    score += speed * dt * .035;
+    difficultyTimer += dt;
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnTraffic();
+      const pressure = Math.min(difficultyTimer / 55, .65);
+      spawnTimer = .74 + Math.random() * .42 - pressure;
+    }
+
+    for (let i = traffic.length - 1; i >= 0; i--) {
+      const car = traffic[i];
+      car.y += (speed - car.speedOffset) * dt;
+      car.wobble += dt * 1.2;
+      car.x = car.lane + Math.sin(car.wobble) * 3;
+      if (!car.passed && car.y > player.y + player.height / 2) {
+        car.passed = true;
+        score += 75;
+      }
+      if (car.y > HEIGHT + 180) {
+        traffic.splice(i, 1);
+        continue;
+      }
+      if (collides(player, car)) {
+        shake = 16;
+        createCrashParticles();
+        endGame();
+        return;
+      }
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    if (shake > 0) shake *= .86;
+    updateHud();
+  }
+
+  function collides(a, b) {
+    const ax = a.x - a.width * .37;
+    const ay = a.y - a.height * .42;
+    const aw = a.width * .74;
+    const ah = a.height * .84;
+    const bx = b.x - b.width * .38;
+    const by = b.y - b.height * .42;
+    const bw = b.width * .76;
+    const bh = b.height * .84;
+    return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+  }
+
+  function createNitroParticles() {
+    if (Math.random() > .55) return;
+    particles.push({
+      x: player.x + (Math.random() - .5) * 34,
+      y: player.y + player.height * .48,
+      vx: (Math.random() - .5) * 40,
+      vy: 160 + Math.random() * 140,
+      life: .22 + Math.random() * .25,
+      maxLife: .47,
+      color: Math.random() > .5 ? "#00d9ff" : "#dfff00"
+    });
+  }
+
+  function createCrashParticles() {
+    for (let i = 0; i < 38; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const force = 90 + Math.random() * 260;
+      particles.push({
+        x: player.x,
+        y: player.y,
+        vx: Math.cos(angle) * force,
+        vy: Math.sin(angle) * force,
+        life: .35 + Math.random() * .65,
+        maxLife: 1,
+        color: ["#ff3158", "#ff9e00", "#f3f5f7"][i % 3]
+      });
+    }
+  }
+
+  function updateHud() {
+    ui.score.textContent = Math.floor(score).toString().padStart(6, "0");
+    ui.speed.textContent = Math.round(speed * .36);
+    ui.best.textContent = Math.max(best, Math.floor(score)).toString().padStart(6, "0");
+    ui.nitroFill.style.width = `${player ? player.nitro : 100}%`;
+  }
+
+  function draw() {
+    ctx.save();
+    if (shake > .2) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
+    drawRoad();
+    drawTraffic();
+    drawPlayer();
+    drawParticles();
+    ctx.restore();
+  }
+
+  function drawRoad() {
+    const gradient = ctx.createLinearGradient(0, 0, WIDTH, 0);
+    gradient.addColorStop(0, "#10141a");
+    gradient.addColorStop(.5, "#1a1f27");
+    gradient.addColorStop(1, "#10141a");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    ctx.fillStyle = "#0a0d11";
+    ctx.fillRect(0, 0, 120, HEIGHT);
+    ctx.fillRect(WIDTH - 120, 0, 120, HEIGHT);
+    ctx.fillStyle = "#252b33";
+    ctx.fillRect(118, 0, 5, HEIGHT);
+    ctx.fillRect(WIDTH - 123, 0, 5, HEIGHT);
+
+    ctx.fillStyle = "#dfff00";
+    for (let y = -140 + roadOffset; y < HEIGHT + 140; y += 140) {
+      ctx.fillRect(118, y, 5, 65);
+      ctx.fillRect(WIDTH - 123, y, 5, 65);
+    }
+
+    ctx.fillStyle = "#69717c";
+    for (let y = -80 + roadOffset; y < HEIGHT + 80; y += 140) {
+      ctx.fillRect(298, y, 7, 72);
+      ctx.fillRect(595, y, 7, 72);
+    }
+
+    ctx.fillStyle = "#1d232b";
+    for (let y = -80 + roadOffset * .55; y < HEIGHT; y += 170) {
+      ctx.fillRect(35, y, 50, 3);
+      ctx.fillRect(WIDTH - 85, y + 40, 50, 3);
+    }
+  }
+
+  function drawPlayer() {
+    const x = player.x;
+    const y = player.y;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.shadowBlur = 25;
+    ctx.shadowColor = "#00d9ff";
+    ctx.fillStyle = "#00d9ff";
+    ctx.fillRect(-34, 52, 68, 10);
+    ctx.shadowBlur = 0;
+    drawCarBody(0, 0, 82, 146, "#dfff00", "#11151d", true);
+    ctx.restore();
+  }
+
+  function drawTraffic() {
+    traffic.forEach(car => {
+      ctx.save();
+      ctx.translate(car.x, car.y);
+      drawCarBody(0, 0, car.width, car.height, car.color, "#11151d", false);
+      ctx.restore();
+    });
+  }
+
+  function drawCarBody(x, y, w, h, color, glass, isPlayer) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = "rgba(0,0,0,.35)";
+    ctx.fillRect(-w * .48 + 7, -h * .47 + 10, w * .96, h * .94);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(-w * .42, h * .46);
+    ctx.lineTo(-w * .48, h * .20);
+    ctx.lineTo(-w * .39, -h * .38);
+    ctx.lineTo(-w * .22, -h * .48);
+    ctx.lineTo(w * .22, -h * .48);
+    ctx.lineTo(w * .39, -h * .38);
+    ctx.lineTo(w * .48, h * .20);
+    ctx.lineTo(w * .42, h * .46);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = glass;
+    ctx.beginPath();
+    ctx.moveTo(-w * .25, -h * .24);
+    ctx.lineTo(-w * .18, -h * .38);
+    ctx.lineTo(w * .18, -h * .38);
+    ctx.lineTo(w * .25, -h * .24);
+    ctx.lineTo(w * .21, h * .05);
+    ctx.lineTo(-w * .21, h * .05);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#090b10";
+    ctx.fillRect(-w * .44, -h * .20, w * .09, h * .14);
+    ctx.fillRect(w * .35, -h * .20, w * .09, h * .14);
+    ctx.fillRect(-w * .44, h * .20, w * .09, h * .14);
+    ctx.fillRect(w * .35, h * .20, w * .09, h * .14);
+    ctx.fillStyle = isPlayer ? "#00d9ff" : "#ff3158";
+    ctx.fillRect(-w * .27, h * .40, w * .16, h * .045);
+    ctx.fillRect(w * .11, h * .40, w * .16, h * .045);
+    ctx.fillStyle = "#f3f5f7";
+    ctx.fillRect(-w * .25, -h * .42, w * .14, h * .035);
+    ctx.fillRect(w * .11, -h * .42, w * .14, h * .035);
+    ctx.restore();
+  }
+
+  function drawParticles() {
+    particles.forEach(p => {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x - 3, p.y - 3, 6, 6);
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  function frame(time) {
+    const dt = Math.min(.033, (time - lastTime) / 1000 || 0);
+    lastTime = time;
+    if (state === "playing") update(dt);
+    if (state === "gameover") {
+      particles.forEach(p => {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+      });
+      particles = particles.filter(p => p.life > 0);
+    }
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  function bindHold(button, key) {
+    const down = e => {
+      e.preventEvent?.();
+      e.preventDefault();
+      keys[key] = true;
+    };
+    const up = e => {
+      e.preventDefault();
+      keys[key] = false;
+    };
+    button.addEventListener("pointerdown", down);
+    button.addEventListener("pointerup", up);
+    button.addEventListener("pointercancel", up);
+    button.addEventListener("pointerleave", up);
+  }
+
+  window.addEventListener("keydown", e => {
+    const key = e.key.toLowerCase();
+    if (["arrowleft", "arrowright", "arrowup", " ", "a", "d", "w"].includes(key)) e.preventDefault();
+    if (key === "arrowleft" || key === "a") keys.left = true;
+    if (key === "arrowright" || key === "d") keys.right = true;
+    if (key === "arrowup" || key === "w" || key === " ") keys.nitro = true;
+    if (key === "p" || key === "escape") togglePause();
+  });
+  window.addEventListener("keyup", e => {
+    const key = e.key.toLowerCase();
+    if (key === "arrowleft" || key === "a") keys.left = false;
+    if (key === "arrowright" || key === "d") keys.right = false;
+    if (key === "arrowup" || key === "w" || key === " ") keys.nitro = false;
+  });
+  window.addEventListener("blur", () => {
+    keys.left = keys.right = keys.nitro = false;
+    if (state === "playing") setState("paused");
+  });
+
+  ui.start.addEventListener("click", startGame);
+  ui.restart.addEventListener("click", startGame);
+  ui.restartPause.addEventListener("click", startGame);
+  ui.resume.addEventListener("click", togglePause);
+  bindHold(ui.left, "left");
+  bindHold(ui.right, "right");
+  bindHold(ui.nitro, "nitro");
+
+  player = createPlayer();
+  updateHud();
+  setState("menu");
+  requestAnimationFrame(frame);
+})();
