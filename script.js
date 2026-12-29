@@ -38,7 +38,7 @@
   const CHECKPOINTS = [3000, 6000, 9000];
   const ROUTE_SCALE = 4;
   const COLORS = ["#ff3158", "#00d9ff", "#dfff00", "#ff9e00", "#9d5cff", "#f3f5f7"];
-  const keys = { left: false, right: false, nitro: false };
+  const keys = { left: false, right: false, forward: false, backward: false, nitro: false };
   let state = "menu";
   let lastTime = 0;
   let roadOffset = 0;
@@ -67,6 +67,7 @@
       width: 82,
       height: 146,
       vx: 0,
+      yVelocity: 0,
       routeOffset: 0,
       nitro: 100,
       invulnerable: 0
@@ -194,7 +195,7 @@
 
   function update(dt) {
     const boosting = keys.nitro && player.nitro > 0;
-    targetSpeed = boosting ? 690 : 440 + Math.min(difficultyTimer * 3.2, 190);
+    targetSpeed = boosting ? 690 : keys.forward ? 610 : keys.backward ? 160 : 440 + Math.min(difficultyTimer * 3.2, 190);
     speed += (targetSpeed - speed) * Math.min(1, dt * 2.8);
     if (boosting) {
       player.nitro = Math.max(0, player.nitro - 25 * dt);
@@ -210,7 +211,21 @@
     player.routeOffset = Math.max(-245, Math.min(245, player.routeOffset));
     if (player.routeOffset <= -245 || player.routeOffset >= 245) player.vx *= -.25;
     const playerWorldDistance = progress + (HEIGHT - player.y) * ROUTE_SCALE;
-    player.x = routeCenter(playerWorldDistance) + player.routeOffset;
+    player.x = Math.max(145, Math.min(WIDTH - 145, routeCenter(playerWorldDistance) + player.routeOffset));
+
+    if (keys.forward) {
+      const force = player.yVelocity > 0 ? 1500 : 850;
+      player.yVelocity -= force * dt;
+    } else if (keys.backward) {
+      const force = player.yVelocity < 0 ? 1500 : 850;
+      player.yVelocity += force * dt;
+    } else {
+      player.yVelocity *= Math.pow(.045, dt);
+    }
+    player.yVelocity = Math.max(-360, Math.min(360, player.yVelocity));
+    player.y += player.yVelocity * dt;
+    player.y = Math.max(740, Math.min(1080, player.y));
+    if (player.y <= 740 || player.y >= 1080) player.yVelocity *= -.18;
 
     roadOffset = (roadOffset + speed * dt) % 140;
     progress += speed * dt * .35;
@@ -824,20 +839,24 @@
 
   window.addEventListener("keydown", e => {
     const key = e.key.toLowerCase();
-    if (["arrowleft", "arrowright", "arrowup", " ", "a", "d", "w"].includes(key)) e.preventDefault();
+    if (["arrowleft", "arrowright", "arrowup", "arrowdown", "a", "d", "w", "s"].includes(key)) e.preventDefault();
     if (key === "arrowleft" || key === "a") keys.left = true;
     if (key === "arrowright" || key === "d") keys.right = true;
-    if (key === "arrowup" || key === "w" || key === " ") keys.nitro = true;
+    if (key === "arrowup" || key === "w") keys.forward = true;
+    if (key === "arrowdown" || key === "s") keys.backward = true;
+    if (key === "shift" || key === "n") keys.nitro = true;
     if (key === "p" || key === "escape") togglePause();
   });
   window.addEventListener("keyup", e => {
     const key = e.key.toLowerCase();
     if (key === "arrowleft" || key === "a") keys.left = false;
     if (key === "arrowright" || key === "d") keys.right = false;
-    if (key === "arrowup" || key === "w" || key === " ") keys.nitro = false;
+    if (key === "arrowup" || key === "w") keys.forward = false;
+    if (key === "arrowdown" || key === "s") keys.backward = false;
+    if (key === "shift" || key === "n") keys.nitro = false;
   });
   window.addEventListener("blur", () => {
-    keys.left = keys.right = keys.nitro = false;
+    keys.left = keys.right = keys.forward = keys.backward = keys.nitro = false;
     if (state === "playing") setState("paused");
   });
 
