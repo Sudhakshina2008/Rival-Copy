@@ -206,8 +206,24 @@
     const forward = keys.forward || mouse.forward || mouse.buttonForward;
     const backward = keys.backward || mouse.backward || mouse.buttonBackward;
     const opposing = forward && backward;
+    const playerWorldDistance = progress + (HEIGHT - player.y) * ROUTE_SCALE;
+    const upcomingCenter = routeCenter(playerWorldDistance + 130);
+    const currentCenter = routeCenter(playerWorldDistance);
+    const turnDelta = Math.abs(upcomingCenter - currentCenter);
+    const turnSeverity = Math.max(0, Math.min(1, (turnDelta - .12) / .8));
+    const offTrack = Math.abs(player.routeOffset) > 270;
+    const offTrackFactor = offTrack ? .58 : 1;
+    const turnFactor = 1 - turnSeverity * .34;
     targetSpeed = boosting ? 690 : forward && !backward ? 610 : backward || opposing ? 160 : 440 + Math.min(difficultyTimer * 3.2, 190);
-    speed += (targetSpeed - speed) * Math.min(1, dt * 2.8);
+    targetSpeed *= offTrackFactor * turnFactor;
+    const speedDelta = targetSpeed - speed;
+    if (speedDelta > 0) {
+      const acceleration = boosting ? 150 : forward ? 115 : 72;
+      speed += Math.min(speedDelta, acceleration * dt);
+    } else {
+      const braking = backward || opposing ? 245 : offTrack ? 215 : turnSeverity > .35 ? 185 : 92;
+      speed += Math.max(speedDelta, -braking * dt);
+    }
     if (boosting) {
       player.nitro = Math.max(0, player.nitro - 25 * dt);
       createNitroParticles();
@@ -216,16 +232,16 @@
     }
 
     const steer = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    const steeringPower = 1400 - Math.min(speed, 690) * .55;
     if (steer !== 0) {
-      player.vx += steer * 1500 * dt;
+      player.vx += steer * steeringPower * dt;
     } else if (mouse.active) {
       player.vx += (mouse.targetOffset - player.routeOffset) * 4.2 * dt;
     }
     player.vx *= Math.pow(.001, dt);
     player.routeOffset += player.vx * dt;
-    player.routeOffset = Math.max(-245, Math.min(245, player.routeOffset));
-    if (player.routeOffset <= -245 || player.routeOffset >= 245) player.vx *= -.25;
-    const playerWorldDistance = progress + (HEIGHT - player.y) * ROUTE_SCALE;
+    player.routeOffset = Math.max(-360, Math.min(360, player.routeOffset));
+    if (player.routeOffset <= -360 || player.routeOffset >= 360) player.vx *= -.25;
     player.x = Math.max(145, Math.min(WIDTH - 145, routeCenter(playerWorldDistance) + player.routeOffset));
 
     if (opposing) {
