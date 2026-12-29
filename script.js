@@ -39,6 +39,14 @@
   const ROUTE_SCALE = 4;
   const COLORS = ["#ff3158", "#00d9ff", "#dfff00", "#ff9e00", "#9d5cff", "#f3f5f7"];
   const keys = { left: false, right: false, forward: false, backward: false, nitro: false };
+  const mouse = {
+    active: false,
+    targetOffset: 0,
+    forward: false,
+    backward: false,
+    buttonForward: false,
+    buttonBackward: false
+  };
   let state = "menu";
   let lastTime = 0;
   let roadOffset = 0;
@@ -195,7 +203,10 @@
 
   function update(dt) {
     const boosting = keys.nitro && player.nitro > 0;
-    targetSpeed = boosting ? 690 : keys.forward ? 610 : keys.backward ? 160 : 440 + Math.min(difficultyTimer * 3.2, 190);
+    const forward = keys.forward || mouse.forward || mouse.buttonForward;
+    const backward = keys.backward || mouse.backward || mouse.buttonBackward;
+    const opposing = forward && backward;
+    targetSpeed = boosting ? 690 : forward && !backward ? 610 : backward || opposing ? 160 : 440 + Math.min(difficultyTimer * 3.2, 190);
     speed += (targetSpeed - speed) * Math.min(1, dt * 2.8);
     if (boosting) {
       player.nitro = Math.max(0, player.nitro - 25 * dt);
@@ -205,7 +216,11 @@
     }
 
     const steer = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-    player.vx += steer * 1500 * dt;
+    if (steer !== 0) {
+      player.vx += steer * 1500 * dt;
+    } else if (mouse.active) {
+      player.vx += (mouse.targetOffset - player.routeOffset) * 4.2 * dt;
+    }
     player.vx *= Math.pow(.001, dt);
     player.routeOffset += player.vx * dt;
     player.routeOffset = Math.max(-245, Math.min(245, player.routeOffset));
@@ -213,10 +228,13 @@
     const playerWorldDistance = progress + (HEIGHT - player.y) * ROUTE_SCALE;
     player.x = Math.max(145, Math.min(WIDTH - 145, routeCenter(playerWorldDistance) + player.routeOffset));
 
-    if (keys.forward) {
+    if (opposing) {
+      const force = player.yVelocity > 0 ? 1500 : 850;
+      player.yVelocity -= Math.sign(player.yVelocity || 1) * force * dt;
+    } else if (forward) {
       const force = player.yVelocity > 0 ? 1500 : 850;
       player.yVelocity -= force * dt;
-    } else if (keys.backward) {
+    } else if (backward) {
       const force = player.yVelocity < 0 ? 1500 : 850;
       player.yVelocity += force * dt;
     } else {
@@ -859,6 +877,41 @@
     keys.left = keys.right = keys.forward = keys.backward = keys.nitro = false;
     if (state === "playing") setState("paused");
   });
+
+  canvas.addEventListener("pointermove", e => {
+    if (e.pointerType !== "mouse" || state !== "playing") return;
+    const rect = canvas.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width;
+    const y = (e.clientY - rect.top) / rect.height;
+    mouse.active = true;
+    mouse.targetOffset = (x * 2 - 1) * 245;
+    mouse.forward = y < .35;
+    mouse.backward = y > .65;
+  });
+
+  canvas.addEventListener("pointerleave", e => {
+    if (e.pointerType === "mouse") {
+      mouse.active = false;
+      mouse.forward = false;
+      mouse.backward = false;
+      mouse.buttonForward = false;
+      mouse.buttonBackward = false;
+    }
+  });
+
+  canvas.addEventListener("pointerdown", e => {
+    if (e.pointerType !== "mouse" || state !== "playing") return;
+    if (e.button === 0) mouse.buttonForward = true;
+    if (e.button === 2) mouse.buttonBackward = true;
+  });
+
+  window.addEventListener("pointerup", e => {
+    if (e.pointerType !== "mouse") return;
+    if (e.button === 0) mouse.buttonForward = false;
+    if (e.button === 2) mouse.buttonBackward = false;
+  });
+
+  canvas.addEventListener("contextmenu", e => e.preventDefault());
 
   ui.start.addEventListener("click", startGame);
   ui.instructions.addEventListener("click", () => {
