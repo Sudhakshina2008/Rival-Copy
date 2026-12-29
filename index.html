@@ -40,17 +40,41 @@
         <div><i id="nitroFill"></i></div>
       </div>
 
-      <div class="overlay" id="menuOverlay">
-        <div class="menu-card">
-          <p class="eyebrow">NEON HIGHWAY</p>
-          <h2>OUTRUN<br><span>THE RIVAL</span></h2>
-          <p class="menu-copy">Thread through traffic, build your score and keep the speed alive.</p>
-          <button class="primary-button" id="startButton">START ENGINE <b>→</b></button>
-          <div class="control-tip">
-            <span><kbd>←</kbd><kbd>→</kbd> STEER</span>
-            <span><kbd>↑</kbd> NITRO</span>
-            <span><kbd>P</kbd> PAUSE</span>
+      <div class="overlay menu-overlay" id="menuOverlay">
+        <div class="speed-lines" aria-hidden="true"></div>
+        <div class="main-menu">
+          <p class="menu-kicker"><span></span> ARCADE CIRCUIT <span></span></p>
+          <h2 class="game-logo"><span>RIVAL</span><b>COPY</b></h2>
+          <p class="menu-tagline">OWN THE ROAD. OUTRUN THE RIVAL.</p>
+          <div class="menu-actions">
+            <button class="menu-button play-button" id="startButton">
+              <i>▶</i><span><small>RACE NOW</small>PLAY GAME</span><b>→</b>
+            </button>
+            <button class="menu-button" id="instructionsButton">
+              <i>?</i><span><small>CONTROLS & RULES</small>INSTRUCTIONS</span><b>→</b>
+            </button>
+            <button class="menu-button sound-button" id="soundButton" aria-pressed="false">
+              <i id="soundIcon">♪</i><span><small>ENGINE AUDIO</small>SOUND <em id="soundState">OFF</em></span><b>→</b>
+            </button>
           </div>
+          <div class="menu-footer">
+            <span>2-LAP CIRCUIT</span>
+            <span>3 CHECKPOINTS</span>
+            <span>NITRO RACING</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="overlay instructions-overlay" id="instructionsOverlay" hidden>
+        <div class="instructions-card">
+          <p class="eyebrow">DRIVER BRIEFING</p>
+          <h2>HOW TO RACE</h2>
+          <div class="instruction-row"><kbd>←</kbd><kbd>→</kbd><span><b>STEER</b>Use arrows or A / D to move across the racing line.</span></div>
+          <div class="instruction-row"><kbd>↑</kbd><span><b>NITRO</b>Hold arrow up, W, or space to boost. Nitro refills while released.</span></div>
+          <div class="instruction-row"><kbd>P</kbd><span><b>PAUSE</b>Press P or Escape to pause and resume the race.</span></div>
+          <div class="instruction-row"><span class="route-icon">◆</span><span><b>THE ROUTE</b>Follow the cyan checkpoint gates, curb boundaries, and lane markings.</span></div>
+          <div class="instruction-row"><span class="route-icon finish">▦</span><span><b>WIN</b>Complete all three checkpoints and finish two laps. Avoid traffic.</span></div>
+          <button class="primary-button" id="closeInstructions">BACK TO MENU <b>→</b></button>
         </div>
       </div>
 

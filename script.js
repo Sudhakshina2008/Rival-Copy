@@ -17,6 +17,12 @@
     finalScore: document.getElementById("finalScore"),
     finalBest: document.getElementById("finalBest"),
     start: document.getElementById("startButton"),
+    instructions: document.getElementById("instructionsButton"),
+    closeInstructions: document.getElementById("closeInstructions"),
+    instructionsPanel: document.getElementById("instructionsOverlay"),
+    sound: document.getElementById("soundButton"),
+    soundIcon: document.getElementById("soundIcon"),
+    soundState: document.getElementById("soundState"),
     resume: document.getElementById("resumeButton"),
     restart: document.getElementById("restartButton"),
     restartPause: document.getElementById("restartFromPause"),
@@ -49,6 +55,10 @@
   let traffic = [];
   let particles = [];
   let player;
+  let soundEnabled = false;
+  let audioContext;
+  let engineOscillator;
+  let engineGain;
 
   function createPlayer() {
     return {
@@ -106,6 +116,38 @@
     resetGame();
     setState("playing");
     lastTime = performance.now();
+  }
+
+  function toggleSound() {
+    soundEnabled = !soundEnabled;
+    ui.sound.setAttribute("aria-pressed", String(soundEnabled));
+    ui.soundState.textContent = soundEnabled ? "ON" : "OFF";
+    ui.soundIcon.textContent = soundEnabled ? "♫" : "♪";
+    if (soundEnabled) startEngineAudio();
+    else stopEngineAudio();
+  }
+
+  function startEngineAudio() {
+    if (!audioContext) {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      audioContext = new AudioContextClass();
+      engineOscillator = audioContext.createOscillator();
+      engineGain = audioContext.createGain();
+      engineOscillator.type = "sawtooth";
+      engineOscillator.frequency.value = 54;
+      engineGain.gain.value = .025;
+      engineOscillator.connect(engineGain);
+      engineGain.connect(audioContext.destination);
+      engineOscillator.start();
+    }
+    audioContext.resume();
+    engineGain.gain.setTargetAtTime(.025, audioContext.currentTime, .08);
+  }
+
+  function stopEngineAudio() {
+    if (!audioContext || !engineGain) return;
+    engineGain.gain.setTargetAtTime(0, audioContext.currentTime, .06);
   }
 
   function togglePause() {
@@ -747,6 +789,11 @@
     const dt = Math.min(.033, (time - lastTime) / 1000 || 0);
     lastTime = time;
     if (state === "playing") update(dt);
+    if (state === "menu") {
+      roadOffset = (roadOffset + 2.2) % 140;
+      progress = (progress + 1.35) % TRACK_LENGTH;
+      player.x = routeCenter(progress + (HEIGHT - player.y) * ROUTE_SCALE);
+    }
     if (state === "gameover") {
       particles.forEach(p => {
         p.x += p.vx * dt;
@@ -795,6 +842,13 @@
   });
 
   ui.start.addEventListener("click", startGame);
+  ui.instructions.addEventListener("click", () => {
+    ui.instructionsPanel.hidden = false;
+  });
+  ui.closeInstructions.addEventListener("click", () => {
+    ui.instructionsPanel.hidden = true;
+  });
+  ui.sound.addEventListener("click", toggleSound);
   ui.restart.addEventListener("click", startGame);
   ui.restartPause.addEventListener("click", startGame);
   ui.resume.addEventListener("click", togglePause);
